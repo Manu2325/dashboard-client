@@ -6,8 +6,8 @@ const MONTHLY_SPREADSHEET_ID = '1HHRfE4ORSBftC9WLwwpnAPwEol71BvLawoySzMoMVLE';
 let chartLobInstance = null;
 let chartOutcomesInstance = null;
 
-// Lista de agentes temporalmente inactivos/ocultos
-const EXCLUDED_AGENTS = ['SERGIO.GONZALEZ', 'SERGIO GONZALEZ'];
+// Lista de agentes temporalmente inactivos/ocultos (vacía para mostrar a todos)
+const EXCLUDED_AGENTS = [];
 
 document.addEventListener('DOMContentLoaded', () => {
   fetchDashboardData();
@@ -490,19 +490,16 @@ function renderAgentPerformanceTable(grid, containerId) {
     }
 
     // 2. LADO DERECHO: Columnas J hasta M (exactamente 4 columnas)
-    // Columna J (LOB), K (PTP Code Name), L (PTP Calls), M (% of LOB PTP)
     const rLobRaw = (row[currentOffset + 9] || '').toString().trim();
     const rPtpName = (row[currentOffset + 10] || '').toString().trim();
     const rPtpCalls = (row[currentOffset + 11] || '').toString().trim();
     const rPtpPct = (row[currentOffset + 12] || '').toString().trim();
 
-    // Si la celda de LOB tiene texto, la actualizamos; si viene vacía para agrupar códigos, usamos la última
     if (rLobRaw !== '') {
       lastRightLob = rLobRaw;
     }
     const rLob = rLobRaw || lastRightLob;
 
-    // Solo agregamos la fila si tiene nombre de código PTP válido
     if (rPtpName !== '' && !rPtpName.toUpperCase().includes('PTP CODE NAME')) {
       rightRows.push([rLob, rPtpName, rPtpCalls, rPtpPct]);
     }
