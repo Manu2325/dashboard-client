@@ -3,9 +3,9 @@ export default async function handler(req, res) {
   const sheetId = '1HHRfE4ORSBftC9WLwwpnAPwEol71BvLawoySzMoMVLE';
 
   try {
-    // MODO 1: Detectar automáticamente todas las pestañas (tabs) y sus GIDs
+    // MODO 1: Detectar automáticamente todas las pestañas desde /htmlview (sin bloqueo 403)
     if (action === 'list') {
-      const htmlUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/edit`;
+      const htmlUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/htmlview`;
       const response = await fetch(htmlUrl, {
         redirect: 'follow',
         headers: {
@@ -27,27 +27,28 @@ export default async function handler(req, res) {
         });
       }
 
-      // Extraemos los pares [gid, nombre_de_pestaña] incrustados en los metadatos de Google Sheets
       const tabsMap = new Map();
-      const pattern1 = /"(\d+)",\s*\d+,\s*"([^"\\]+)"/g;
-      let match;
 
-      while ((match = pattern1.exec(html)) !== null) {
+      // Estrategia A: Extraer desde los elementos HTML del menú inferior (#sheet-button-<gid>)
+      const buttonRegex = /id=["']sheet-button-(\d+)["'][^>]*>([^<]+)</gi;
+      let match;
+      while ((match = buttonRegex.exec(html)) !== null) {
         const foundGid = match[1];
         const foundTitle = match[2].trim();
-        // Filtramos nombres de pestañas válidos (meses / años) evitando metadatos internos
-        if (foundTitle && !foundTitle.startsWith('http') && foundTitle.length < 40) {
-          if (!tabsMap.has(foundGid)) {
-            tabsMap.set(foundGid, foundTitle);
-          }
+        if (foundTitle && !tabsMap.has(foundGid)) {
+          tabsMap.set(foundGid, foundTitle);
         }
       }
 
-      // Fallback secundario en caso de formato pubhtml/viewer
+      // Estrategia B: Extraer desde items.push({name: "...", ... gid=...}) en el script de htmlview
       if (tabsMap.size === 0) {
-        const pattern2 = /items\.push\(\{name:\s*"([^"]+)",\s*pageUrl:[^}]+gid=(\d+)/g;
-        while ((match = pattern2.exec(html)) !== null) {
-          tabsMap.set(match[2], match[1].trim());
+        const itemsRegex = /items\.push\(\{\s*name:\s*["']([^"']+)["'][^}]*?gid=(\d+)/gi;
+        while ((match = itemsRegex.exec(html)) !== null) {
+          const foundTitle = match[1].trim();
+          const foundGid = match[2];
+          if (foundTitle && !tabsMap.has(foundGid)) {
+            tabsMap.set(foundGid, foundTitle);
+          }
         }
       }
 
@@ -56,7 +57,6 @@ export default async function handler(req, res) {
         title
       }));
 
-      // Si no se detectó ninguna pestaña por metadatos, devolvemos October 2026 por defecto
       if (tabs.length === 0) {
         tabs = [{ gid: '0', title: 'October 2026' }];
       }

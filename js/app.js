@@ -51,24 +51,24 @@ async function initMonthlyTab() {
 
   try {
     const res = await fetch('/api/monthly?action=list');
-    if (res.ok) {
-      const data = await res.json();
-      const tabs = data.tabs || [];
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
-      if (tabs.length > 0) {
-        // Invertimos el orden para que el mes más reciente (ej. November 2026) quede primero y seleccionado
-        const orderedTabs = [...tabs].reverse();
-        select.innerHTML = orderedTabs
-          .map((t, index) => `<option value="${t.gid}" ${index === 0 ? 'selected' : ''}>${t.title}</option>`)
-          .join('');
-      }
+    const data = await res.json();
+    const tabs = data.tabs || [];
+
+    if (tabs.length > 0) {
+      const orderedTabs = [...tabs].reverse();
+      select.innerHTML = orderedTabs
+        .map((t, index) => `<option value="${t.gid}" ${index === 0 ? 'selected' : ''}>${t.title}</option>`)
+        .join('');
+    } else {
+      throw new Error('No tabs returned');
     }
   } catch (err) {
     console.warn("No se pudo autodetectar la lista de pestañas, usando valor por defecto:", err);
     select.innerHTML = `<option value="0" selected>October 2026</option>`;
   }
 
-  // Cargamos los datos del mes seleccionado (el más reciente por defecto)
   fetchMonthlySheetData(select.value);
 
   select.addEventListener('change', (e) => {
